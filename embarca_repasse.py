@@ -117,6 +117,13 @@ def pre_processamento_embarca(df):
         'ID do Bilhete': 'ID Transacao'
     }, inplace=True)
 
+    ## reajustando nome das empresas
+    filtro_vgl = df['Nome da Empresa'] == 'Viação Garcia'
+    filtro_epil = df['Nome da Empresa'] == 'Princesa do Ivaí'
+
+    df.loc[filtro_vgl, 'Nome da Empresa'] = 'Viacao Garcia'
+    df.loc[filtro_epil, 'Nome da Empresa'] = 'Princesa do Ivai'
+
     ## incluindo colunas
     df['Data de Recebimento'] = df['Origem'].str[:4] + '-' + df['Origem'].str[4:6] + '-01'
     df['Parcela_Atual'] = df['parcelas pagas'].astype(str).str.split('/').str[0].replace('nan', None)
@@ -130,7 +137,7 @@ def pre_processamento_embarca(df):
     resultado_mes_cancelamento = [1]
     df['Cancelamento_Mesmo_Mes'] = np.select(condicional_mes_cancelamento, resultado_mes_cancelamento, 0)
 
-    df = df.sort_values('Data de Recebimento')
+    df = df.sort_values(by='Data de Recebimento', kind='stable')
 
     return df
 
@@ -160,12 +167,12 @@ def mesclagem_totalbus(df_embarca, df_totalbus):
     ## filtrando os dados necessários e ordenando
     df_totalbus_conciliador = df_totalbus_conciliador[df_totalbus_conciliador['STATUS BILHETE'] == 'V']
     df_totalbus_conciliador = df_totalbus_conciliador[['NOME_EMPRESA', 'Data BPE', 'ID TRANSACAO ORIGINAL']]
-    df_totalbus_conciliador = df_totalbus_conciliador.sort_values(by='Data BPE')
+    df_totalbus_conciliador = df_totalbus_conciliador.sort_values(by='Data BPE', kind='stable')
 
     ## pré processamento do data frame principal
     df_embarca['Data da Compra'] = pd.to_datetime(df_embarca['Data da Compra'], errors='coerce')
     df_embarca['ID Transacao'] = df_embarca['ID Transacao'].astype(str)
-    df_embarca = df_embarca.sort_values(by='Data da Compra')
+    df_embarca = df_embarca.sort_values(by='Data da Compra', kind='stable')
 
     ## realizando o agrupamento pelo merge_asoft (permite tolerância entre datas)
     try:
@@ -184,7 +191,7 @@ def mesclagem_totalbus(df_embarca, df_totalbus):
 
     ## tratamento final coluna Data BPE (dados vazios) 
     df_agrupado['Data BPE'] = df_agrupado['Data BPE'].fillna(df_agrupado['Data da Compra'])
-    df_agrupado = df_agrupado.sort_values('Data de Recebimento')
+    df_agrupado = df_agrupado.sort_values(by='Data de Recebimento', kind='stable')
 
     return df_agrupado
 
@@ -301,6 +308,7 @@ def calculo_repasse(df):
     condicional_repasse = [
         (df['Status'] == 'CANCELADO'),
         (df['Status'] == 'CANCELADO Q'),
+        ((df['Status'] == 'CANCELADO Q') & (df['Data de Recebimento'] >= '2025-09-01') & (df['Nome da Empresa'].isin(['Santo Anjo', 'Princesa do Ivaí']))),
         (df['Status'] == 'APROVADO')
     ]
 
@@ -308,6 +316,7 @@ def calculo_repasse(df):
     resultado_repasse = [
         df['Repasse'] + df['Multa'],
         df['Repasse'] + df['Multa'] + df['Comissão'],
+        df['Repasse'] + df['Multa'],
         df['Repasse']
     ]
 
@@ -390,6 +399,62 @@ def apontamento_inconsistencias(df_embarca_repasse):
 
     return df_apontamentos
 
+## ----- PROCESSANDO OS ARQUIVOS DE CHARGEBACK -----
+
+def processamento_chargeback(diretorio_embarca_repasse):
+
+    ## criando uma lista vazia
+    lista = []
+
+    ## armazenando o caminho dos diretórios de cada arquivo
+    caminhos_arquivos = [
+        os.path.join(diretorio_embarca_repasse, f) for f in os.listdir(diretorio_embarca_repasse) if f.endswith(('.xls', '.xlsx'))
+    ]
+
+    ## processando os arquivos
+    for caminho in caminhos_arquivos:
+
+        nome_arquivo = os.path.basename(caminho)
+
+        print(f'SISTEMA: Processando o arquivo: {os.path.basename(caminho)}')
+        try:
+            df = pd.read_excel(caminho, sheet_name='Chargeback')
+            print(f'SISTEMA: Chargeback processado com sucesso!')
+            df['Origem'] = nome_arquivo
+            lista.append(df)
+        except ValueError as e:
+            print(f'SISTEMA: Falha ao processar o arquivo de chargeback. Erro: {e}')
+            continue
+
+    df_chargeback = pd.concat(lista, ignore_index=True)
+
+    df_chargeback = df_chargeback[['id_venda', 'valor_cbk', 'data_da_venda', 'operadora', 'canal', 'tipo', 'razao_cbk', 'data_de_recebimento', 'Origem']]
+    df_chargeback.rename(columns={
+        'id_venda': 'Id_Venda',
+        'valor_cbk': 'Valor',
+        'data_da_venda': 'Data da Venda',
+        'operadora': 'Empresa',
+        'canal': 'Canal',
+        'tipo': 'Tipo',
+        'razao_cbk': 'Razao',
+        'data_de_recebimento': 'Data de Debito'
+    }, inplace=True)
+
+    df_chargeback['Data de Debito'] = pd.to_datetime(df_chargeback['Data de Debito'], dayfirst=True)
+    df_chargeback['Data da Venda'] = pd.to_datetime(df_chargeback['Data da Venda'], dayfirst=True)
+
+    ## ajustando coluna de valores
+    df_chargeback['Valor'] = df_chargeback['Valor'].astype(str).str.replace(',', '.', regex=False).astype(float)
+
+    ## renomeando empresas
+    filtro_vgl = df_chargeback['Empresa'] == 'Viação Garcia'
+    filtro_epil = df_chargeback['Empresa'] == 'Princesa do Ivaí'
+
+    df_chargeback.loc[filtro_vgl, 'Empresa'] = 'Viacao Garcia'
+    df_chargeback.loc[filtro_epil, 'Empresa'] = 'Princesa do Ivai'
+
+    return df_chargeback
+
 ## ----- PROCESSANDO OS REPASSES DA EMBARCA -----
 
 def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_totalbus):
@@ -422,7 +487,7 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     ## ----- IDENTIFICANDO E APONTANDO INFORMAÇÕES FALTANTES NOS RELATÓRIOS -----
 
     df_apontamentos = apontamento_inconsistencias(embarca)
-    if df_apontamentos.empty:
+    if not df_apontamentos.empty:
         df_vazio = pd.DataFrame()
         return df_vazio, df_apontamentos
 
@@ -460,8 +525,8 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     df_embarca_vendas2['Nome da Empresa'] = df_embarca_vendas2['Nome da Empresa'].astype(str)
 
     ## ordenando colunas pela data
-    embarca = embarca.sort_values('Data da Compra')
-    df_embarca_vendas2 = df_embarca_vendas2.sort_values('Data da Venda')
+    embarca = embarca.sort_values(by='Data da Compra', kind='stable')
+    df_embarca_vendas2 = df_embarca_vendas2.sort_values(by='Data da Venda', kind='stable')
 
     ## agrupando as duas planilhas (embarca repasses e embarca vendas) pelo merge_asoft
     try:
@@ -482,7 +547,7 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     embarca['Metodo de Pagamento_V'] = embarca['Metodo de Pagamento_V'].fillna(embarca['Forma de pagamento'])
     embarca['Venda Localizada'] = np.where(embarca['Parcelas da Venda'].isna(), 'NAO', 'SIM')
     embarca['Parcelas da Venda'] = embarca['Parcelas da Venda'].fillna(1)
-    embarca = embarca.sort_values('Data de Recebimento')
+    embarca = embarca.sort_values(by='Data de Recebimento', kind='stable')
 
     ## ----- DEFININDO A DATA DE LANÇAMENTO -----
     embarca['Status'] = embarca['Status'].astype(str).str.upper()
@@ -536,4 +601,17 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     for col in colunas_data:
         embarca[col] = pd.to_datetime(embarca[col], errors='coerce').dt.normalize()
 
-    return embarca, df_apontamentos
+    ## ajustando o status dos registros
+    filtro_aprovado = embarca['Status'] == 'APROVADO'
+    filtro_cancelado = embarca['Status'] == 'CANCELADO'
+    filtro_canceladoQ = embarca['Status'] == 'CANCELADO Q'
+
+    embarca.loc[filtro_aprovado, 'Status'] = 'V'
+    embarca.loc[filtro_cancelado, 'Status'] = 'C'
+    embarca.loc[filtro_canceladoQ, 'Status'] = 'C'
+
+    ## ----- IMPORTANDO OS CHARGEBACK -----
+
+    df_chargeback = processamento_chargeback(diretorio_embarca_repasse)
+
+    return embarca, df_apontamentos, df_chargeback
