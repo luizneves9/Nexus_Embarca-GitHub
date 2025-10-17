@@ -66,6 +66,12 @@ def processamento_embarca_vendas(caminho_embarca_vendas):
     except Exception as e:
         print(f'Aviso: erro ao consolidar os arquivos de vendas da Embarca ({e})')
 
+    ## renomeando nome das empresas
+    filtro_vgl = df_embarca_vendas['Operadora'] == 'Viação Garcia'
+    filtro_epil = df_embarca_vendas['Operadora'] == 'Princesa do Ivaí'
+    df_embarca_vendas.loc[filtro_vgl, 'Operadora'] = 'Viacao Garcia'
+    df_embarca_vendas.loc[filtro_epil, 'Operadora'] = 'Princesa do Ivai'
+
     ## definindo datas
     df_embarca_vendas['Data da Compra'] = pd.to_datetime(df_embarca_vendas['Data da Compra'], errors='coerce').dt.floor('D')
 
