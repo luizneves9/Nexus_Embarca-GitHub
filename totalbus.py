@@ -84,8 +84,8 @@ def processamento_totalbus(caminho_totalbus):
     
     ## definição do nome de cada empresa baseado em seu código
     definicao_empresas = {
-        1: 'Viação Garcia',
-        3: 'Princesa do Ivaí',
+        1: 'Viacao Garcia',
+        3: 'Princesa do Ivai',
         6: 'Brasil Sul',
         17: 'Santo Anjo'
     }
@@ -93,13 +93,13 @@ def processamento_totalbus(caminho_totalbus):
     df_totalbus['NOME_EMPRESA'] = df_totalbus['EMPRESA'].map(definicao_empresas)
 
     ## definindo tipos de datas
-    colunas_tipo_data = ['DATA HORA VENDA', 'DATA HORA VENDA PARA CANC.']
-
-    for c in colunas_tipo_data:
-        df_totalbus[c] = pd.to_datetime(df_totalbus[c], errors='coerce', dayfirst=True).dt.floor('D')
+    
+    df_totalbus['DATA HORA VENDA'] = pd.to_datetime(df_totalbus['DATA HORA VENDA'], errors='coerce', dayfirst=True).dt.floor('D')
+    df_totalbus['DATA HORA VENDA PARA CANC.'] = pd.to_datetime(df_totalbus['DATA HORA VENDA'], errors='coerce', dayfirst=True)
+    df_totalbus['DATA HORA VENDA PARA CANC.'] = df_totalbus['DATA HORA VENDA PARA CANC.'].dt.normalize()
 
     ## definindo tipos de valores
-    colunas_tipo_valor = ['TARIFA', 'PEDAGIO', 'TAXA_EMB', 'VALOR MULTA']
+    colunas_tipo_valor = ['TARIFA', 'PEDAGIO', 'TAXA_EMB', 'VALOR MULTA', 'TOTAL DO BILHETE']
 
     for c in colunas_tipo_valor:
         df_totalbus[c] = df_totalbus[c].astype(str).str.replace(',', '.', regex=False).astype(float)
