@@ -82,6 +82,9 @@ def processamento_totalbus(caminho_totalbus):
     except Exception as e:
         print(f'AVISO: Erro ao agrupar os arquivos de vendas do Totalbus. ({e})')
     
+    ## removendo linhas vazias
+    df_totalbus.dropna(how='all', inplace=True)
+
     ## definição do nome de cada empresa baseado em seu código
     definicao_empresas = {
         1: 'Viacao Garcia',
@@ -93,10 +96,63 @@ def processamento_totalbus(caminho_totalbus):
     df_totalbus['NOME_EMPRESA'] = df_totalbus['EMPRESA'].map(definicao_empresas)
 
     ## definindo tipos de datas
-    
+
     df_totalbus['DATA HORA VENDA'] = pd.to_datetime(df_totalbus['DATA HORA VENDA'], errors='coerce', dayfirst=True).dt.floor('D')
-    df_totalbus['DATA HORA VENDA PARA CANC.'] = pd.to_datetime(df_totalbus['DATA HORA VENDA'], errors='coerce', dayfirst=True)
-    df_totalbus['DATA HORA VENDA PARA CANC.'] = df_totalbus['DATA HORA VENDA PARA CANC.'].dt.normalize()
+
+    # Identificado um erro ao tratar a coluna DATA HORA VENDA PARA CANC., está sendo considerado a DATA HORA VENDA, refletindo em uma projeção incorreta. Inicialmente, para não interferir o fluxo do CONTAS A RECEBER, projetaremos corretamente apenas os registros após as vendas de NOV25.
+
+    # definindo o formato de data em uma coluna temporária
+    df_temp_date = df_totalbus['DATA HORA VENDA PARA CANC.'].astype(str).str.strip()
+
+    # convertendo para data a coluna que possuí dados em DD/MM/YYYY HH:MM
+    df_totalbus['DATA HORA VENDA PARA CANC._dt'] = pd.to_datetime(
+        df_temp_date,
+        format='%d/%m/%Y %H:%M',
+        errors='coerce'
+    )
+
+    # convertendo para data a coluna que possuí dados em DD-MM-YYYY HH:MM
+    mask_nat_1 = df_totalbus['DATA HORA VENDA PARA CANC._dt'].isna()
+    df_totalbus.loc[mask_nat_1, 'DATA HORA VENDA PARA CANC._dt'] = pd.to_datetime(
+        df_temp_date[mask_nat_1],
+        format='%d-%m-%Y %H:%M:%S',
+        errors='coerce'
+    )
+
+    # convertendo para data a coluna que possuí dados em DD/MM/YYYY
+    mask_nat_2 = df_totalbus['DATA HORA VENDA PARA CANC._dt'].isna()
+    df_totalbus.loc[mask_nat_2, 'DATA HORA VENDA PARA CANC._dt'] = pd.to_datetime(
+        df_temp_date[mask_nat_2],
+        format='%d/%m/%Y',
+        errors='coerce'
+    )
+
+    # convertendo para data a coluna que possuí dados em DD-MM-YYYY
+    mask_nat_3 = df_totalbus['DATA HORA VENDA PARA CANC._dt'].isna()
+    df_totalbus.loc[mask_nat_3, 'DATA HORA VENDA PARA CANC._dt'] = pd.to_datetime(
+        df_temp_date[mask_nat_3],
+        format='%d-%m-%Y',
+        errors='coerce'
+    )
+
+    # normalizando a data
+    df_totalbus['DATA HORA VENDA PARA CANC._dt'] = df_totalbus['DATA HORA VENDA PARA CANC._dt'].dt.normalize()
+
+    # definindo o corte da data
+    corte_novembro_2025 = datetime(2025, 11, 1)
+
+    # definindo a condição
+    condicao_antiga = (df_totalbus['DATA HORA VENDA PARA CANC._dt'] < corte_novembro_2025)
+
+    # realizando o np.where, considerando a condição
+    df_totalbus['DATA HORA VENDA PARA CANC.'] = np.where(
+        condicao_antiga,
+        df_totalbus['DATA HORA VENDA'],
+        df_totalbus['DATA HORA VENDA PARA CANC._dt']
+    )
+
+    # excluindo coluna temporária
+    df_totalbus.drop(columns=['DATA HORA VENDA PARA CANC._dt'], inplace=True)
 
     ## definindo tipos de valores
     colunas_tipo_valor = ['TARIFA', 'PEDAGIO', 'TAXA_EMB', 'VALOR MULTA', 'TOTAL DO BILHETE']
