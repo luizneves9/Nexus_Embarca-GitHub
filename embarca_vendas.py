@@ -66,6 +66,9 @@ def processamento_embarca_vendas(caminho_embarca_vendas):
     except Exception as e:
         print(f'Aviso: erro ao consolidar os arquivos de vendas da Embarca ({e})')
 
+    ## removendo linhas vazias
+    df_embarca_vendas.dropna(how='all', inplace=True)
+
     ## renomeando nome das empresas
     filtro_vgl = df_embarca_vendas['Operadora'] == 'Viação Garcia'
     filtro_epil = df_embarca_vendas['Operadora'] == 'Princesa do Ivaí'
