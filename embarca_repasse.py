@@ -30,15 +30,21 @@ def ler_arquivo_repasse(caminho_repasse, colunas_repasse):
     except Exception as e:
         print(f'SISTEMA: Erro ao processar o arquivo "{nome_arquivo}". ({e})')
 
+    ## excluindo linhas vazias
+    df_aprov.dropna(how='all', inplace=True)
+    df_canc.dropna(how='all', inplace=True)
+
     ## definindo as datas de cada dataframe
 
     if 'Data da Compra' in df_aprov.columns:
         df_aprov['Data da Compra'] = pd.to_datetime(df_aprov['Data da Compra'], errors='coerce').dt.tz_localize(None).dt.normalize()
+    
     if 'Data do Cancelamento' in df_aprov.columns:
         df_aprov['Data do Cancelamento'] = pd.to_datetime(df_aprov['Data do Cancelamento'], errors='coerce').dt.tz_localize(None).dt.normalize()           
-    
+
     if 'Data da Compra' in df_canc.columns:
         df_canc['Data da Compra'] = pd.to_datetime(df_canc['Data da Compra'], errors='coerce').dt.tz_localize(None).dt.normalize()
+    
     if 'Data do Cancelamento' in df_canc.columns:
         df_canc['Data do Cancelamento'] = pd.to_datetime(df_canc['Data do Cancelamento'], errors='coerce').dt.tz_localize(None).dt.normalize() 
 
@@ -74,7 +80,8 @@ def consolidar_arquivos_repasses(diretorio_repasse, colunas):
 
     ## definindo os arquivos dentro do diretório/repasse
     caminhos_arquivos = [
-        os.path.join(diretorio_repasse, f) for f in os.listdir(diretorio_repasse) if f.endswith(('.xlsx', '.xls'))
+        os.path.join(diretorio_repasse, f) for f in os.listdir(diretorio_repasse)
+        if not f.startswith('~$') and f.endswith(('.xlsx', '.xls'))
     ]
 
     ## percorrendo cada arquivo e lendo
@@ -304,6 +311,9 @@ def calculo_repasse(df):
 
     ## ----- CRIANDO COLUNA DE REPASSE -----
 
+    ## incluindo valor nas colunas nulas essenciais
+    df['Multa'] = df['Multa'].fillna(0)
+
     ## inclusão da condição
     condicional_repasse = [
         (df['Status'] == 'CANCELADO'),
@@ -326,11 +336,14 @@ def calculo_repasse(df):
 
     ## ----- CRIANDO COLUNA DE REPASSE COM SEGURO -----
 
+    ## incluindo valor nas colunas nulas essenciais
+    df['Repasse Seguro Parcela'] = df['Repasse Seguro Parcela'].fillna(0)
+
     ## replicando a coluna de repasse
     df['Repasse_liquido_com_seguro'] = df['Repasse_liquido']
 
     ## filtrando apenas o que for diferente do CANCELADO Q
-    filtro_seguro = df['Status'] != 'CANCELADO Q'
+    filtro_seguro = (df['Status'] != 'CANCELADO Q')
 
     ## somando o seguro nos dados filtrados
     df.loc[filtro_seguro, 'Repasse_liquido_com_seguro'] = df.loc[filtro_seguro, 'Repasse_liquido_com_seguro'] + df['Repasse Seguro Parcela']
@@ -408,7 +421,8 @@ def processamento_chargeback(diretorio_embarca_repasse):
 
     ## armazenando o caminho dos diretórios de cada arquivo
     caminhos_arquivos = [
-        os.path.join(diretorio_embarca_repasse, f) for f in os.listdir(diretorio_embarca_repasse) if f.endswith(('.xls', '.xlsx'))
+        os.path.join(diretorio_embarca_repasse, f) for f in os.listdir(diretorio_embarca_repasse)
+        if not f.startswith('~$') and f.endswith(('.xls', '.xlsx'))
     ]
 
     ## processando os arquivos
@@ -473,6 +487,8 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
 
     ## ----- IMPORTAÇÃO DE PLANILHAS -----
 
+    ## gerando relatórios
+
     ## definindo as colunas do data frame
     colunas_embarca = ['Operadora', 'order_id', 'ID do Bilhete', 'Nº do Sistema', 'Forma de pagamento',
                         'id_adiquirente', 'Canal', 'Nome do passageiro', 'Status', 'Data da Compra',
@@ -489,7 +505,8 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     df_apontamentos = apontamento_inconsistencias(embarca)
     if not df_apontamentos.empty:
         df_vazio = pd.DataFrame()
-        return df_vazio, df_apontamentos
+        df_chargeback = pd.DataFrame()
+        return df_vazio, df_apontamentos, df_chargeback
 
     ## ----- TRATANDO AS PRIMEIRAS COLUNAS DO RELATÓRIO -----
 
@@ -563,8 +580,14 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
     embarca['Marketing Digital'] = embarca['Marketing Digital'].fillna(0)
     embarca['Forma de pagamento'] = embarca['Forma de pagamento'].astype(str).str.upper()
     embarca['Metodo de Pagamento_V'] = embarca['Metodo de Pagamento_V'].astype(str).str.upper()
+
+    filtro_credito = embarca['Metodo de Pagamento_V'] == 'CRÉDITO'
+    embarca.loc[filtro_credito, 'Metodo de Pagamento_V'] = 'CREDIT_CARD'
+
+    ## ajustando parcelas não localizadas
     embarca['Parcela_Atual'] = embarca['Parcela_Atual'].fillna(-1).astype(int)
 
+    ## calculando valores
     embarca['Taxa de Conv. (%)'] = embarca['Taxa de conveniência'] / embarca['Valor Total']
     embarca['Percentual de Comissao'] = embarca['Comissão'] / (embarca['Valor Total'] + embarca['Taxa de conveniência'])
     embarca['Total da Venda'] = embarca['Valor Total'] + embarca['Taxa de conveniência']
