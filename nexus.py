@@ -159,7 +159,7 @@ print(f'[SISTEMA] - [df_embarca]: Fim do carregamento do df_embarca (Tempo: {tim
 
 if diferencas_embarca_r.shape[0] != 0:
     diferencas_embarca_r = diferencas_embarca_r[['Operadora', 'ID do Bilhete', 'Forma de pagamento', 'Canal', 'Status', 'Data da Compra', 'Data do Cancelamento', 'parcelas pagas', 'Origem']]
-    print('\nSISTEMA: Há registros do TOTALBUS sem dados em algumas colunas:')
+    print('\nSISTEMA: Há registros da Embarca sem dados em algumas colunas:')
     print(diferencas_embarca_r.to_string())
 
 ## ----- RENOMEANDO E AGRUPANDO TOTALBUS E EMBARCA -----
@@ -414,17 +414,18 @@ for (empresa, periodo), grupo in df_agrupado_teste:
     ## somando valores
     total_faturamento = df_somado['Total do Bilhete'].sum() + df_somado['Multa'].sum()
     total_taxa_conv = df_somado['Tx de Conv.'].sum()
+    total_agrupado = total_faturamento + total_taxa_conv
     total_comissao = df_somado['Comissao'].sum()
     total_repasse = df_somado['Repasse'].sum()
 
     ## incluindo linhas
     df_instrucao = pd.DataFrame([
         {'Data de Vencimento': np.nan, 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan},
-        {'Data de Vencimento': 'Implantação do faturamento (213/135):', 'Total do Bilhete': total_faturamento, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan},
-        {'Data de Vencimento': 'Implantação da taxa de conv. (213/205):', 'Total do Bilhete': total_taxa_conv, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan},
-        {'Data de Vencimento': 'Agrupar os dois títulos em um único (911107)', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan},
-        {'Data de Vencimento': 'Divisão: 01 parcela da comissão:', 'Total do Bilhete': total_comissao, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan},
-        { 'Data de Vencimento': 'Divisão: Demais parcelas serão compostas pelos valores de repasses por mês:', 'Total do Bilhete': total_repasse, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': np.nan}
+        {'Data de Vencimento': 'Implantação do faturamento (213/135):', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': total_faturamento},
+        {'Data de Vencimento': 'Implantação da taxa de conv. (213/205):', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': total_taxa_conv},
+        {'Data de Vencimento': 'Agrupar os dois títulos em um único (911107)', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': total_agrupado},
+        {'Data de Vencimento': 'Divisão: 01 parcela da comissão:', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': total_comissao},
+        { 'Data de Vencimento': 'Divisão: Demais parcelas serão compostas pelos valores de repasses por mês:', 'Total do Bilhete': np.nan, 'Tx de Conv.': np.nan, 'Comissao': np.nan, 'Multa': np.nan, 'Repasse': total_repasse}
     ])
 
     df_somado = pd.concat([df_somado, df_instrucao])
