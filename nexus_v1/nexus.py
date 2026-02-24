@@ -3,11 +3,11 @@
 import pandas as pd
 import numpy as np
 from datetime import datetime
-from totalbus import processamento_totalbus
-from embarca_vendas import processamento_embarca_vendas
-from embarca_repasse import processamento_repasses
-from funcoes import agrupamento_merge
-from projecao import processando_projecao
+from nexus_v1.totalbus import processamento_totalbus
+from nexus_v1.embarca_vendas import processamento_embarca_vendas
+from nexus_v1.embarca_repasse import processamento_repasses
+from nexus_v1.funcoes import agrupamento_merge
+from nexus_v1.projecao import processando_projecao
 import os
 
 ## ----- DEFININDO DIRETÓRIOS -----

@@ -3,7 +3,7 @@ import pandas as pd
 import os
 from datetime import datetime
 import numpy as np
-from funcoes import ler_arquivo
+from nexus_v1.funcoes import ler_arquivo
 from utils import conectar_banco
 
 ## ----- LOCALIZANDO INCONSISTÊNCIAS NO RELATÓRIO DO TOTALBUS -----

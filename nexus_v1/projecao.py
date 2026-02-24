@@ -119,7 +119,7 @@ def processando_projecao(df_totalbus):
         0.05
     ]
 
-    df_projetado['CANAL_VENDA'] = np.select(condicoes_comissao, resultado_comissao_canal, pd.NaT)
+    df_projetado['CANAL_VENDA'] = np.select(condicoes_comissao, resultado_comissao_canal)
     df_projetado['PERCENTUAL_COMISSAO'] = np.select(condicoes_comissao, resultado_comissao_percentual, 0)
 
 
