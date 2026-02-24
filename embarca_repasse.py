@@ -30,9 +30,11 @@ def ler_arquivo_repasse(caminho_repasse, colunas_repasse):
     except Exception as e:
         print(f'SISTEMA: Erro ao processar o arquivo "{nome_arquivo}". ({e})')
 
-    ## excluindo linhas vazias
-    df_aprov.dropna(how='all', inplace=True)
-    df_canc.dropna(how='all', inplace=True)
+    ## excluindo linhas e colunas vazias
+    df_aprov.dropna(how='all', axis=0, inplace=True) # linhas
+    df_aprov.dropna(how='all', axis=1, inplace=True) # colunas
+    df_canc.dropna(how='all', axis=0, inplace=True) # linhas
+    df_canc.dropna(how='all', axis=1, inplace=True) # colunas
 
     ## definindo as datas de cada dataframe
 
@@ -49,7 +51,7 @@ def ler_arquivo_repasse(caminho_repasse, colunas_repasse):
         df_canc['Data do Cancelamento'] = pd.to_datetime(df_canc['Data do Cancelamento'], errors='coerce').dt.tz_localize(None).dt.normalize() 
 
     ## ajustando o valor negativo dos cancelados
-    colunas_valor_cancelado = ['Tarifa', 'Taxas', 'Valor Total', 'Taxa de conveniência','Repasse', 'Seguro', 'Repasse Seguro', 'Repasse Seguro Parcela']
+    colunas_valor_cancelado = ['Tarifa', 'Taxas', 'Valor total', 'Taxa de conveniencia','Repasse', 'Seguro', 'Repasse seguro', 'Repasse seguro parcela']
     for col in colunas_valor_cancelado:
         if col in df_canc.columns:
             df_canc[col] = -df_canc[col]
@@ -84,13 +86,48 @@ def consolidar_arquivos_repasses(diretorio_repasse, colunas):
         if not f.startswith('~$') and f.endswith(('.xlsx', '.xls'))
     ]
 
+    mapeamento_colunas = {
+        'Operadora': 'Operadora',
+        'Order_id': 'order_id',
+        'Id do bilhete': 'ID do Bilhete',
+        'Numero do sistema': 'Nº do Sistema',
+        'Forma de pagamento': 'Forma de pagamento',
+        'Id_adquirente': 'id_adiquirente',
+        'Canal': 'Canal',
+        'Nome do passageiro': 'Nome do passageiro',
+        'Status': 'Status',
+        'Data da compra': 'Data da Compra',
+        'Data do cancelamento': 'Data do Cancelamento',
+        'Tarifa': 'Tarifa',
+        'Taxas': 'Taxas',
+        'Valor total': 'Valor Total',
+        'Parcelas': 'Parcelas',
+        'Taxa de conveniencia': 'Taxa de conveniência',
+        'Valor do cupom': 'Valor do Cupom (R$)',
+        'Promocao': 'Promoção',
+        'Descontos vindos da api': 'Descontos vindos da API',
+        'Comissao': 'Comissão',
+        'Repasse': 'Repasse',
+        'Multa': 'Multa',
+        'Marketing digital': 'Marketing Digital',
+        'Parcelas pagas': 'parcelas pagas',
+        'Url do bpe': 'URL do BPe',
+        'Url do bilhete': 'URL do Bilhete',
+        'Seguro': 'Seguro',
+        'Repasse seguro': 'Repasse Seguro',
+        'Repasse seguro parcela': 'Repasse Seguro Parcela',
+        'Obs': 'Obs'
+    }
+
     ## percorrendo cada arquivo e lendo
     for caminho in caminhos_arquivos:
         try:
             df_aprov, df_canc = ler_arquivo_repasse(caminho, colunas)
             if df_aprov is not None:
+                df_aprov = df_aprov.rename(columns=mapeamento_colunas)
                 lista.append(df_aprov)
             if df_canc is not None:
+                df_canc = df_canc.rename(columns=mapeamento_colunas)
                 lista.append(df_canc)
         except Exception as e:
             print(f'AVISO: Erro ao processar os arquivos de repasse da Embarca. ({e})')
@@ -131,6 +168,9 @@ def pre_processamento_embarca(df):
     df.loc[filtro_vgl, 'Nome da Empresa'] = 'Viacao Garcia'
     df.loc[filtro_epil, 'Nome da Empresa'] = 'Princesa do Ivai'
 
+    df['Data da Compra'] = pd.to_datetime(df['Data da Compra'], errors='coerce')
+    df['Data do Cancelamento'] = pd.to_datetime(df['Data do Cancelamento'], errors='coerce')
+
     ## incluindo colunas
     df['Data de Recebimento'] = df['Origem'].str[:4] + '-' + df['Origem'].str[4:6] + '-01'
     df['Parcela_Atual'] = df['parcelas pagas'].astype(str).str.split('/').str[0].replace('nan', None)
@@ -165,6 +205,13 @@ def mesclagem_totalbus(df_embarca, df_totalbus):
 
     ## pré processamento do data frame totalbus
     df_totalbus_conciliador = df_totalbus.copy()
+
+    mapeamento_totalbus = {
+        'NOME DA EMPRESA': 'NOME_EMPRESA',
+        'EMPRESA': 'NOME_EMPRESA',
+        'Nome Empresa': 'NOME_EMPRESA'
+    }
+    df_totalbus_conciliador.rename(columns=mapeamento_totalbus, inplace=True)
 
     df_totalbus_conciliador.rename(columns={'DATA HORA VENDA PARA CANC.': 'Data BPE'}, inplace=True)
 
@@ -442,16 +489,13 @@ def processamento_chargeback(diretorio_embarca_repasse):
 
     df_chargeback = pd.concat(lista, ignore_index=True)
 
-    df_chargeback = df_chargeback[['id_venda', 'valor_cbk', 'data_da_venda', 'operadora', 'canal', 'tipo', 'razao_cbk', 'data_de_recebimento', 'Origem']]
+    df_chargeback = df_chargeback[['Id_venda', 'Valor', 'Data da venda', 'Operadora', 'Canal', 'Tipo', 'Razao do chargeback', 'Data de recebimento', 'Origem']]
     df_chargeback.rename(columns={
-        'id_venda': 'Id_Venda',
-        'valor_cbk': 'Valor',
-        'data_da_venda': 'Data da Venda',
-        'operadora': 'Empresa',
-        'canal': 'Canal',
-        'tipo': 'Tipo',
-        'razao_cbk': 'Razao',
-        'data_de_recebimento': 'Data de Debito'
+        'Id_venda': 'Id_Venda',
+        'Data da venda': 'Data da Venda',
+        'Operadora': 'Empresa',
+        'Razao do chargeback': 'Razao',
+        'Data de recebimento': 'Data de Debito'
     }, inplace=True)
 
     df_chargeback['Data de Debito'] = pd.to_datetime(df_chargeback['Data de Debito'], dayfirst=True)
@@ -497,8 +541,23 @@ def processamento_repasses(diretorio_embarca_repasse, df_embarca_vendas, df_tota
                         'Comissão', 'Repasse', 'Multa', 'Marketing Digital', 'parcelas pagas', 'URL do BPe',
                         'URL do Bilhete', 'Seguro', 'Repasse Seguro', 'Repasse Seguro Parcela', 'Obs']
     
+    ## definindo as colunas do data frame
+    colunas_embarca_atualizado = ['Operadora', 'Order_id', 'Id do bilhete', 'Numero do sistema', 
+                        'Forma de pagamento', 'Id_adquirente', 'Produto', 'Plataforma de venda', 
+                        'Canal', 'Nome do passageiro', 'Rg do passageiro', 'Origem', 
+                        'Destino', 'Numero do servico', 'Poltrona', 'Data da viagem', 
+                        'Hora da viagem', 'Status', 'Data da compra', 'Data do cancelamento', 
+                        'Tarifa', 'Taxas', 'Valor total', 'Parcelas', 'Taxa de conveniencia', 
+                        'Valor do cupom', 'Promocao', 'Descontos vindos da api', 'Comissao', 
+                        'Repasse', 'Multa', 'Marketing digital', 'Valor de todas as parcelas', 
+                        'Descontos total de todas as parcelas', 'Conveniencia total de todas as parcelas', 
+                        'Comissao total de todas as parcelas', 'Repasse de todas as parcelas', 
+                        'Parcelas pagas', 'Url do bpe', 'Url do bilhete', 'Seguro', 
+                        'Repasse seguro', 'Repasse seguro parcela', 'Obs', 'Data emissao bpe', 
+                        'Data cancelamento bpe', 'Numero bpe']
+
     ## carregando todos os arquivos em um data frame
-    embarca = consolidar_arquivos_repasses(diretorio_embarca_repasse, colunas_embarca)
+    embarca = consolidar_arquivos_repasses(diretorio_embarca_repasse, colunas_embarca_atualizado)
 
     ## ----- IDENTIFICANDO E APONTANDO INFORMAÇÕES FALTANTES NOS RELATÓRIOS -----
 
