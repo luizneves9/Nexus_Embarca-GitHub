@@ -9,3 +9,5 @@ Chargeback/
 __pycache__/
 v0.2.0_Nexus-Embarca WL x Grupo GBS.pbix
 Tabela Tx Conv.xlsx
+.env
+.venv

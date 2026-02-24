@@ -4,6 +4,7 @@ import pandas as pd
 import os
 from datetime import datetime
 from funcoes import ler_arquivo
+from utils import conectar_banco
 
 ## ----- LOCALIZANDO INCONSISTÊNCIAS NO RELATÓRIO DE VENDAS DA EMBARCA -----
 
@@ -36,44 +37,19 @@ def processamento_embarca_vendas(caminho_embarca_vendas):
     pd.DataFrame: Um DataFrame consolidado com os dados processados.
     '''
 
-    ## definindo colunas
-    colunas_embarca = ['Operadora', 'ID do Bilhete', 'Metodo de pagamento', 'parcelas', 'Data da Compra']
+    engine = conectar_banco()
 
-    ## criando lista vazia
-    lista_embarca_vendas = []
+    query = '''
+        SELECT *
+        FROM stg_embarca_vendas
+        '''
 
-    ## carregando todos os diretórios 
-    caminhos_arquivo = [
-        os.path.join(caminho_embarca_vendas, f) for f in os.listdir(caminho_embarca_vendas) if f.endswith(('.csv', '.xlsx', '.xls'))
-    ]
+    df_embarca_vendas = pd.read_sql(query, engine)
 
-    ## looping dos arquivos
-    for caminho in caminhos_arquivo:
-        try:
-            df_temp = ler_arquivo(caminho, colunas_embarca, 'Base_Aprovados')
-            if df_temp is not None:
-                lista_embarca_vendas.append(df_temp)
-        except Exception as e:
-            print(f'SISTEMA: Erro ao processar o arquivo {os.path.basename(caminho)}. ({e})')
-    
-    ## concatenando/agrupando todos os dataframes processados
-    try:
-        if lista_embarca_vendas:
-            df_embarca_vendas = pd.concat(lista_embarca_vendas, ignore_index=True)
-            df_embarca_vendas['Status'] = 'V'
-        else:
-            print('Aviso: Nenhum arquivo foi encontrado na pasta de vendas da Embarca.')
-    except Exception as e:
-        print(f'Aviso: erro ao consolidar os arquivos de vendas da Embarca ({e})')
+    ## ajustes
+    df_embarca_vendas.drop(columns='id', inplace=True)
 
-    ## removendo linhas vazias
-    df_embarca_vendas.dropna(how='all', inplace=True)
-
-    ## renomeando nome das empresas
-    filtro_vgl = df_embarca_vendas['Operadora'] == 'Viação Garcia'
-    filtro_epil = df_embarca_vendas['Operadora'] == 'Princesa do Ivaí'
-    df_embarca_vendas.loc[filtro_vgl, 'Operadora'] = 'Viacao Garcia'
-    df_embarca_vendas.loc[filtro_epil, 'Operadora'] = 'Princesa do Ivai'
+    df_embarca_vendas['Status'] = 'V'
 
     ## definindo datas
     df_embarca_vendas['Data da Compra'] = pd.to_datetime(df_embarca_vendas['Data da Compra'], errors='coerce').dt.floor('D')
