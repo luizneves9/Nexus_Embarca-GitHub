@@ -6,7 +6,7 @@ from datetime import datetime
 from totalbus import processamento_totalbus
 from embarca_vendas import processamento_embarca_vendas
 from embarca_repasse import processamento_repasses
-from funcoes import agrupamento_merge, agrupamento_concat
+from funcoes import agrupamento_merge
 from projecao import processando_projecao
 import os
 
@@ -122,7 +122,7 @@ df_totalbus = pd.merge_asof(
     df_embarca_vendas,
     left_on='DATA HORA VENDA PARA CANC.',
     right_on='Data da Venda',
-    left_by=['NOME_EMPRESA', 'ID TRANSACAO ORIGINAL'],
+    left_by=['EMPRESA', 'ID TRANSACAO ORIGINAL'],
     right_by=['Operadora', 'ID do Bilhete'],
     direction='nearest',
     tolerance=tolerancia
@@ -165,6 +165,8 @@ if diferencas_embarca_r.shape[0] != 0:
 ## ----- RENOMEANDO E AGRUPANDO TOTALBUS E EMBARCA -----
 
 df_projecao_renomear = {
+    'EMPRESA': 'Nome da Empresa',
+    'Origem_arquivo': 'Origem',
     'NUMERO BILHETE': 'Bilhete',
     'STATUS BILHETE': 'Status',
     'ID TRANSACAO ORIGINAL': 'ID Transacao',
@@ -453,4 +455,3 @@ for periodo, df in df_chargeback_agrupado:
 end_time = datetime.now()
 print(print(f'[SISTEMA] - [Salvamento]: Fim do salvamento (Tempo: {end_time - time1}).'))
 print(f'SISTEMA: Encerrando sistema Nexus! (Tempo total: {end_time - start_time})')
-

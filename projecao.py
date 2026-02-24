@@ -153,7 +153,7 @@ def processando_projecao(df_totalbus):
 
     ## definindo tipos das colunas
     tipo_colunas = {
-        'Origem': str,
+        'Origem_arquivo': str,
         'EMPRESA': int,
         'NUMERO BILHETE': int,
         'STATUS BILHETE': str,
@@ -166,7 +166,7 @@ def processando_projecao(df_totalbus):
         'AGENCIA ORIGINAL': str,
         'ID TRANSACAO ORIGINAL': str,
         'NOME PASSAGEIRO': str,
-        'NOME_EMPRESA': str,
+        'EMPRESA': str,
         '% Tx Conv': float,
         'parcelas': int,
         'PARCELA_ATUAL': int,
